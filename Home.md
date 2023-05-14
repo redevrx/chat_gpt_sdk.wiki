@@ -11,12 +11,12 @@ and the Flutter guide for
 [developing packages and plugins](https://flutter.dev/developing-packages).
 -->
 
-## ChatGPT Application with flutter
-ChatGPT is a chatbot launched by OpenAI in November 2022. It is built on top
+# ChatGPT Application with flutter
+ChatGPT is a chat-bot launched by OpenAI in November 2022. It is built on top
 of OpenAI's GPT-3.5 family of large language models, and is fine-tuned with both
 supervised and reinforcement learning techniques.
 
-## OpenAI Powerful Library
+# OpenAI Powerful Library Support GPT-4
 
 <br>
 <p align="center">
@@ -24,10 +24,8 @@ supervised and reinforcement learning techniques.
 <img alt="GitHub contributors" src="https://img.shields.io/github/contributors/redevRx/Flutter-ChatGPT">
 <img alt="GitHub Repo stars" src="https://img.shields.io/github/stars/redevRx/Flutter-ChatGPT?style=social">
 <img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/redevRx/Flutter-ChatGPT/dart.yml?label=tests">
-<img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/redevRx/Flutter-ChatGPT/release.yml?label=build">
 <img alt="GitHub" src="https://img.shields.io/github/license/redevRx/Flutter-ChatGPT">
-
-</p
+</p>
 </br>
 
 ## Features
@@ -36,13 +34,20 @@ supervised and reinforcement learning techniques.
 - [x] [Create OpenAI Instance](#create-openai-instance)
 - [x] [Change Access Token](#change-access-token)
 - [x] [Complete Text](#complete-text)
-- [x] [Chat Complete (GPT-3.5 Turbo)](#chat-complete-gpt-35-turbo)
+  - Support Server Sent Event
+- [x] [Chat Complete GPT-4](#chat-complete-gpt-4-and-gpt-35)
+  - Support GPT3.5 and GPT-4 
+  - Support Server Sent Event
 - [x] [Example Q&A](#qa)
 - [x] [Generate Image With Prompt](#generate-image-with-prompt)
 - [x] [Editing](#edit)
-- [x] [Stop Generate](#stopping-generate)
+- [x] [Cancel Generate](#cancel-generate)
 - [x] [File](#file)
 - [x] [Audio](#audio)
+- [x] [Embedding](#embedding)
+- [x] [Fine-Tune](#fine-tune)
+  - Support Server Sent Event
+- [x] [Moderations](#modelengine)
 - [x] [Model And Engine](#modelengine)
 - [x] [Flutter Code Example](#flutter-example)
 - [x] [Video Tutorial](#video-tutorials)
@@ -51,7 +56,7 @@ supervised and reinforcement learning techniques.
 
 ## Install Package
 ```dart
-chat_gpt: 2.0.8
+chat_gpt: 2.1.2
 ```
 
 ## Create OpenAI Instance
@@ -66,12 +71,15 @@ chat_gpt: 2.0.8
      - https://beta.openai.com/account/org-settings
 
 ```dart
-final openAI = OpenAI.instance.build(token: token,baseOption: HttpSetup(receiveTimeout: const Duration(seconds: 5)),isLogger: true);
+final openAI = OpenAI.instance.build(token: token,baseOption: HttpSetup(receiveTimeout: const Duration(seconds: 5)),enableLog: true);
 ```
 ## Change Access Token
 
 ```dart
 openAI.setToken('new-token');
+
+///get toekn
+openAI.token;
 ```
 
 ## Complete Text
@@ -96,7 +104,7 @@ openAI.setToken('new-token');
   final request = CompleteText(
           prompt: translateEngToThai(word: _txtWord.text.toString()),
           max_tokens: 200,
-          model: kTranslateModelV3);
+          model: Model.textDavinci3);
 
   final response = await openAI.onCompletion(request: request);
   
@@ -114,7 +122,7 @@ _translateFuture = openAI.onCompletion(request: request);
 
 ///ui code
 FutureBuilder<CTResponse?>(
- future: tController.stream,
+ future: _translateFuture,
  builder: (context, snapshot) {
    final data = snapshot.data;
    if(snapshot.connectionState == ConnectionState.done) return something 
@@ -127,14 +135,41 @@ FutureBuilder<CTResponse?>(
 ```dart
  void completeWithSSE() {
   final request = CompleteText(
-          prompt: "Hello world", maxTokens: 200, model: Model.TextDavinci3);
+          prompt: "Hello world", maxTokens: 200, model: Model.textDavinci3);
   openAI.onCompletionSSE(request: request).listen((it) {
     debugPrint(it.choices.last.text);
   });
 }
 ```
 
-## Chat Complete (GPT-3.5 Turbo)
+## Chat Complete (GPT-4 and GPT-3.5)
+
+- GPT-4 
+```dart
+  void chatComplete() async {
+    final request = ChatCompleteText(messages: [
+      Map.of({"role": "user", "content": 'Hello!'})
+    ], maxToken: 200, model: ChatModel.gpt_4);
+
+    final response = await openAI.onChatCompletion(request: request);
+    for (var element in response!.choices) {
+      print("data -> ${element.message?.content}");
+    }
+  }
+```
+
+- GPT-4 with SSE(Server Send Event)
+```dart
+ void chatCompleteWithSSE() {
+  final request = ChatCompleteText(messages: [
+    Map.of({"role": "user", "content": 'Hello!'})
+  ], maxToken: 200, model: ChatModel.gpt_4);
+
+  openAI.onChatCompletionSSE(request: request).listen((it) {
+    debugPrint(it.choices.last.message?.content);
+  });
+}
+```
 
 - Support SSE(Server Send Event)
   - GPT-3.5 Turbo
@@ -142,7 +177,7 @@ FutureBuilder<CTResponse?>(
  void chatCompleteWithSSE() {
   final request = ChatCompleteText(messages: [
     Map.of({"role": "user", "content": 'Hello!'})
-  ], maxToken: 200, model: ChatModel.ChatGptTurboModel);
+  ], maxToken: 200, model: ChatModel.chatGptTurbo);
 
   openAI.onChatCompletionSSE(request: request).listen((it) {
     debugPrint(it.choices.last.message?.content);
@@ -155,7 +190,7 @@ FutureBuilder<CTResponse?>(
   void chatComplete() async {
     final request = ChatCompleteText(messages: [
       Map.of({"role": "user", "content": 'Hello!'})
-    ], maxToken: 200, model: ChatModel.ChatGptTurbo0301Model);
+    ], maxToken: 200, model: ChatModel.chatGptTurbo0301);
 
     final response = await openAI.onChatCompletion(request: request);
     for (var element in response!.choices) {
@@ -168,7 +203,7 @@ FutureBuilder<CTResponse?>(
   - Answer questions based on existing knowledge.
 ```dart
 final request = CompleteText(prompt:'What is human life expectancy in the United States?'),
-                model: Model.TextDavinci3, maxTokens: 200);
+                model: Model.textDavinci3, maxTokens: 200);
 
  final response = await openAI.onCompletion(request:request);
 ```
@@ -215,7 +250,7 @@ A: Human life expectancy in the United States is 78 years.
 ```dart
 void editPrompt() async {
     final response = await openAI.editor.prompt(EditRequest(
-        model: EditModel.TextEditModel,
+        model: EditModel.textEditModel,
         input: 'What day of the wek is it?',
         instruction: 'Fix the spelling mistakes'));
 
@@ -246,7 +281,7 @@ void editPrompt() async {
   print(response.data?.last?.url);
 }
 ```
-## Stopping Generate
+## Cancel Generate
 
 - Stop Generate Prompt
 ```dart
@@ -257,19 +292,19 @@ openAI.cancelAIGenerate();
   - image
   - prompt
 ```dart
-openAI.cancelEdit();
+openAI.edit.cancelEdit();
 ```
 
 - Stop Embedding
 ```dart
-openAI.cancelEmbedding();
+openAI.embed.cancelEmbedding();
 ```
 
 - Stop Audio
   - translate
   - transcript
 ```dart
-openAI.cancelAudio();
+openAI.audio.cancelAudio();
 ```
 
 - Stop File
@@ -277,7 +312,7 @@ openAI.cancelAudio();
   - get file
   - delete file
 ```dart
-openAI.cancelFile();
+openAI.file.cancelFile();
 ```
 
 ## File
@@ -346,6 +381,77 @@ void audioTranscribe() async {
   final response = await openAI.audio.transcribes(request);
 }
 ```
+## Embedding
+
+- Embedding
+```dart
+void embedding() async {
+  final request = EmbedRequest(
+          model: EmbedModel.embedTextModel,
+          input: 'The food was delicious and the waiter');
+
+  final response = await openAI.embed.embedding(request);
+
+  print(response.data.last.embedding);
+}
+```
+
+## Fine Tune
+
+- Create Fine Tune
+```dart
+void createTineTune() async {
+  final request = CreateFineTune(trainingFile: 'The ID of an uploaded file');
+  final response = await openAI.fineTune.create(request);
+}
+```
+
+- Fine Tune List
+```dart
+ void tineTuneList() async {
+    final response = await openAI.fineTune.list();
+  }
+```
+
+- Fine Tune List Stream (SSE)
+```dart
+ void tineTuneListStream() {
+    openAI.fineTune.listStream('fineTuneId').listen((it) {
+      ///handled data
+    });
+  }
+```
+
+-  Fine Tune Get by Id
+```dart
+void tineTuneById() async {
+    final response = await openAI.fineTune.retrieve('fineTuneId');
+  }
+```
+
+- Cancel Fine Tune
+```dart
+  void tineTuneCancel() async {
+    final response = await openAI.fineTune.cancel('fineTuneId');
+  }
+```
+
+- Delete Fine Tune
+```dart
+ void deleteTineTune() async {
+    final response = await openAI.fineTune.delete('model');
+  }
+```
+
+## Moderations
+
+- Create Moderation
+```dart
+  void createModeration() async {
+  final response = await openAI.moderation
+          .create(input: 'input', model: ModerationModel.textLast);
+}
+```
 
 ## Model&Engine
 
@@ -370,7 +476,6 @@ final engines = await openAI.listEngine();
 ## Flutter Example
 
 ```dart
-
 class TranslateScreen extends StatefulWidget {
   const TranslateScreen({Key? key}) : super(key: key);
   @override
@@ -383,118 +488,26 @@ class _TranslateScreenState extends State<TranslateScreen> {
 
   late OpenAI openAI;
 
-  ///t => translate
-  final tController = StreamController<CTResponse?>.broadcast();
-
   Future<CTResponse?>? _translateFuture;
   void _translateEngToThai() async {
-    final request = CompleteText(
-            prompt: translateEngToThai(word: _txtWord.text.toString()),
-            maxTokens: 200,
-            model: Model.TextDavinci3);
-
-    _translateFuture = openAI.onCompletion(request: request);
-
+    setState(() {
+      final request = CompleteText(
+              prompt: translateEngToThai(word: _txtWord.text.toString()),
+              maxTokens: 200,
+              model: Model.textDavinci3);
+      _translateFuture = openAI.onCompletion(request: request);
+    });
   }
-
-  /// ### can stop generate prompt
-  void cancelAIGenerate(){
-    openAI.cancelAIGenerate();
-  }
-
-  ///ID of the model to use. Currently, only and are supported
-  ///[kChatGptTurboModel]
-  ///[kChatGptTurbo0301Model]
-  void _chatGpt3Example() async {
-    final request = ChatCompleteText(messages: [
-      Map.of({"role": "user", "content": 'Hello!'})
-    ], maxToken: 200, model: ChatModel.ChatGptTurbo0301Model);
-
-    final response = await openAI.onChatCompletion(request: request);
-    for (var element in response!.choices) {
-      print("data -> ${element.message.content}");
-    }
-  }
-
-
-  void modelDataList() async {
-    final model = await OpenAI.instance.build(token: "").listModel();
-  }
-
-  void engineList() async {
-    final engines = await OpenAI.instance.build(token: "").listEngine();
-  }
-
-  void completeWithSSE() {
-    final request = CompleteText(
-            prompt: "Hello world", maxTokens: 200, model: Model.TextDavinci3);
-    openAI.onCompletionSSE(
-            request: request,
-            complete: (it) {
-              it.map((data) => utf8.decode(data)).listen((data) {
-                ///
-                final raw = data
-                        .replaceAll(RegExp("data: "), '')
-                        .replaceAll(RegExp("[DONE]"), '');
-
-                /// convert data
-                String message = "";
-                dynamic mJson = json.decode(raw);
-                if (mJson is Map) {
-                  ///[message]
-                  message +=
-                  " ${mJson['choices'].last['text'].toString().replaceAll(RegExp("\n"), '')}";
-                }
-                debugPrint("${message}");
-              }).onError((e) {
-                ///handle error
-              });
-            });
-  }
-
-  void chatCompleteWithSSE() {
-    final request = ChatCompleteText(messages: [
-      Map.of({"role": "user", "content": 'Hello!'})
-    ], maxToken: 200, model: ChatModel.ChatGptTurboModel);
-
-    openAI.onChatCompletionSSE(
-            request: request,
-            complete: (it) {
-              it.map((it) => utf8.decode(it)).listen((data) {
-                final raw = data
-                        .replaceAll(RegExp("data: "), '')
-                        .replaceAll(RegExp("[DONE]"), '')
-                        .replaceAll("[]", '')
-                        .trim();
-
-                if (raw != null || raw.isNotEmpty) {
-                  ///
-                  final mJson = json.decode(raw);
-                  if (mJson is Map) {
-                    debugPrint(
-                            "-> :${(mJson['choices'] as List).last['delta']['content'] ?? "not fond content"}");
-                  }
-                }
-              }).onError((e) {
-                ///handle error
-                debugPrint("error ---> $e");
-              });
-            });
-  }
-
+  
   @override
   void initState() {
     openAI = OpenAI.instance.build(
             token: token,
-            baseOption: HttpSetup(receiveTimeout: const Duration(seconds: 20),connectTimeout: const Duration(seconds: 20)),
+            baseOption: HttpSetup(
+                    receiveTimeout: const Duration(seconds: 20),
+                    connectTimeout: const Duration(seconds: 20)),
             isLog: true);
     super.initState();
-  }
-
-  @override
-  void dispose() {
-    tController.close();
-    super.dispose();
   }
 
   @override
@@ -550,64 +563,63 @@ class _TranslateScreenState extends State<TranslateScreen> {
                         icon: Icons.translate,
                         iconSize: 18.0,
                         radius: 46.0,
-                        onClick: () =>  _translateEngToThai())),
+                        onClick: () => _translateEngToThai())),
       ],
     );
   }
 
   Widget _resultCard(Size size) {
     return FutureBuilder<CTResponse?>(
-      future: _translateFuture,
-      builder: (context, snapshot) {
-        final text = snapshot.data?.choices.last.text ?? "Loading...";
-        return Container(
-          margin: const EdgeInsets.symmetric(vertical: 32.0),
-          padding: const EdgeInsets.symmetric(horizontal: 16.0),
-          alignment: Alignment.bottomCenter,
-          width: size.width * .86,
-          height: size.height * .3,
-          decoration: heroCard,
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                Text(
-                  text,
-                  style: const TextStyle(color: Colors.black, fontSize: 18.0),
-                ),
-                SizedBox(
-                  width: size.width,
-                  child: const Divider(
-                    color: Colors.grey,
-                    thickness: 1,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(12.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: const [
-                      Icon(
-                        Icons.copy_outlined,
-                        color: Colors.grey,
-                        size: 22.0,
+            future: _translateFuture,
+            builder: (context, snapshot) {
+              final text = snapshot.data?.choices.last.text;
+              return Container(
+                margin: const EdgeInsets.symmetric(vertical: 32.0),
+                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                alignment: Alignment.bottomCenter,
+                width: size.width * .86,
+                height: size.height * .3,
+                decoration: heroCard,
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      Text(
+                        text ?? 'Loading...',
+                        style: const TextStyle(color: Colors.black, fontSize: 18.0),
+                      ),
+                      SizedBox(
+                        width: size.width,
+                        child: const Divider(
+                          color: Colors.grey,
+                          thickness: 1,
+                        ),
                       ),
                       Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 8.0),
-                        child: Icon(
-                          Icons.delete_forever,
-                          color: Colors.grey,
-                          size: 22.0,
+                        padding: const EdgeInsets.all(12.0),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: const [
+                            Icon(
+                              Icons.copy_outlined,
+                              color: Colors.grey,
+                              size: 22.0,
+                            ),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 8.0),
+                              child: Icon(
+                                Icons.delete_forever,
+                                color: Colors.grey,
+                                size: 22.0,
+                              ),
+                            )
+                          ],
                         ),
                       )
                     ],
                   ),
-                )
-              ],
-            ),
-          ),
-        );
-      },
-    );
+                ),
+              );
+            });
   }
 
   Padding _navigation(Size size) {
@@ -784,10 +796,9 @@ class _TranslateScreenState extends State<TranslateScreen> {
     );
   }
 }
-
 ```
 
-<img src="https://scontent.fkkc3-1.fna.fbcdn.net/v/t39.30808-6/321956306_528473869217638_4959635231571092650_n.jpg?_nc_cat=104&ccb=1-7&_nc_sid=730e14&_nc_ohc=YumrmcfO7jAAX9N9Ygd&tn=aWCijFs0IEeQXzfE&_nc_ht=scontent.fkkc3-1.fna&oh=00_AfCQk9ebz2qnPl2pshugchDnaEXMPe6rogXpdzc3UCfcmg&oe=63EF77E4" width="350" height="760">
+<img src="https://github.com/redevrx/chat_gpt_sdk/blob/main/assets/example/translate_ui.jpg?raw=true" width="350" height="760">
 
 ## Video Tutorials
  - <a href='https://www.youtube.com/watch?v=qUEUMxGW_0Q&ab_channel=idealBy'>Flutter Chat bot</a>
@@ -795,3 +806,8 @@ class _TranslateScreenState extends State<TranslateScreen> {
  - <a href='https://www.youtube.com/watch?v=z25HfnEi2zQ&t=1s&ab_channel=idealBy'>Flutter Generate Image</a>
  
 
+## Docs (Support Thai.)
+ <p align="center">
+ <a target="_blank" href="https://medium.com/@relalso/flutter-chatgpt-part-1-สอน-2268197247f8"><img src="https://github-readme-medium-recent-article.vercel.app/medium/@relalso/1" alt="ChatGPT Part 1">
+<a target="_blank" href="https://medium.com/@relalso/flutter-chatgpt-part-2-สอน-e2935ad4f963"><img src="https://github-readme-medium-recent-article.vercel.app/medium/@relalso/0" alt="ChatGPT Part 2">
+</p>
